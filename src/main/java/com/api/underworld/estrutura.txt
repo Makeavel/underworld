@@ -1,0 +1,9 @@
+https://app.innerai.com/?sharedSessionId=ed23747c-9802-4f46-b961-6cd5c3bfa92c
+
+Fase 1 — Fundação: World, Region, Tile, Npc básico (sem interação)
+Fase 2 — Movimento: NPCs se movem na matriz de forma aleatória/simples
+Fase 3 — Relacionamentos: Relationship, cálculo de afinidade
+Fase 4 — Famílias: casamento, nascimento, Family
+Fase 5 — Profissões e Hierarquia
+Fase 6 — Interação do Jogador
+Fase 7 — Regras do Anime: Taboo Index, eventos especiais, Sacred Arts

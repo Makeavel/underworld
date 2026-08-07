@@ -1,0 +1,21 @@
+package com.api.underworld.repository;
+
+import com.api.underworld.npc.Npc;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface NpcRepository extends JpaRepository<Npc, UUID> {
+
+    List<Npc> findByWorldId(UUID worldId);
+    List<Npc> findByWorldIdAndPositionXAndPositionY(UUID worldId, int x, int y);
+    @Query("""
+    SELECT n
+    FROM Npc n
+    WHERE n.world.id = :worldId
+      AND n.status = 'ALIVE' """)
+    List<Npc> findAliveByWorldId(@Param("worldId") UUID worldId);
+}

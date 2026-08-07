@@ -1,0 +1,157 @@
+
+CREATE TABLE world (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(100) NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    current_tick BIGINT NOT NULL DEFAULT 0,
+    stability_level INTEGER NOT NULL DEFAULT 100
+);
+
+CREATE TABLE region (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(100) NOT NULL,
+    region_type VARCHAR(30) NOT NULL,
+    world_id UUID NOT NULL REFERENCES world(id) ON DELETE CASCADE
+);
+
+CREATE TABLE tile (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    pos_x INTEGER NOT NULL,
+    pos_y INTEGER NOT NULL,
+    terrain_type VARCHAR(30) NOT NULL,
+    world_id UUID NOT NULL REFERENCES world(id) ON DELETE CASCADE,
+    region_id UUID NOT NULL REFERENCES region(id) ON DELETE CASCADE,
+    occupant_npc_id UUID[],
+    CONSTRAINT uq_tile_world_pos UNIQUE (world_id, pos_x, pos_y)
+);
+
+CREATE INDEX idx_tile_world ON tile(world_id);
+CREATE INDEX idx_tile_region ON tile(region_id);
+
+============================================================================
+
+CREATE TABLE world (
+    id UUID PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    current_tick BIGINT NOT NULL DEFAULT 0,
+    stability_level INTEGER NOT NULL DEFAULT 100
+);
+
+CREATE TABLE region (
+    id UUID PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    region_type VARCHAR(30) NOT NULL,
+    world_id UUID NOT NULL REFERENCES world(id) ON DELETE CASCADE
+);
+
+CREATE TABLE tile (
+    id UUID PRIMARY KEY,
+    pos_x INTEGER NOT NULL,
+    pos_y INTEGER NOT NULL,
+    terrain_type VARCHAR(30) NOT NULL,
+    world_id UUID NOT NULL REFERENCES world(id) ON DELETE CASCADE,
+    region_id UUID NOT NULL REFERENCES region(id) ON DELETE CASCADE,
+    occupant_npc_id UUID,
+    CONSTRAINT uq_tile_world_pos UNIQUE (world_id, pos_x, pos_y)
+);
+
+CREATE INDEX idx_tile_world ON tile(world_id);
+CREATE INDEX idx_tile_region ON tile(region_id);
+
+CREATE TABLE npc (
+    id UUID PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    sex VARCHAR(10) NOT NULL,
+    age INTEGER NOT NULL,
+    birth_tick BIGINT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'ALIVE',
+    world_id UUID NOT NULL REFERENCES world(id) ON DELETE CASCADE,
+    position_x INTEGER NOT NULL,
+    position_y INTEGER NOT NULL
+);
+
+CREATE TABLE npc_attributes (
+    id UUID PRIMARY KEY,
+    npc_id UUID NOT NULL UNIQUE REFERENCES npc(id) ON DELETE CASCADE,
+    strength INTEGER NOT NULL DEFAULT 10,
+    intelligence INTEGER NOT NULL DEFAULT 10,
+    charisma INTEGER NOT NULL DEFAULT 10,
+    faith INTEGER NOT NULL DEFAULT 10,
+    taboo_index INTEGER NOT NULL DEFAULT 0,
+    lifespan_expectancy INTEGER NOT NULL DEFAULT 80
+);
+
+CREATE INDEX idx_npc_world ON npc(world_id);
+CREATE INDEX idx_npc_position ON npc(world_id, position_x, position_y);
+
+======================================================================
+
+CREATE TABLE relationship (
+    id UUID PRIMARY KEY,
+    npc_a_id UUID NOT NULL REFERENCES npc(id) ON DELETE CASCADE,
+    npc_b_id UUID NOT NULL REFERENCES npc(id) ON DELETE CASCADE,
+    affinity_score DOUBLE PRECISION NOT NULL DEFAULT 5.0,
+    relationship_type VARCHAR(20) NOT NULL DEFAULT 'STRANGER',
+    last_interaction_tick BIGINT NOT NULL,
+    pregnancy_start_tick BIGINT,
+    CONSTRAINT uq_relationship_pair UNIQUE (npc_a_id, npc_b_id)
+);
+
+CREATE TABLE family (
+    id UUID PRIMARY KEY,
+    surname VARCHAR(100) NOT NULL,
+    father_id UUID REFERENCES npc(id),
+    mother_id UUID REFERENCES npc(id),
+    home_tile_id UUID REFERENCES tile(id),
+    founded_tick BIGINT NOT NULL
+);
+
+CREATE TABLE family_member (
+    id UUID PRIMARY KEY,
+    family_id UUID NOT NULL REFERENCES family(id) ON DELETE CASCADE,
+    npc_id UUID NOT NULL REFERENCES npc(id) ON DELETE CASCADE,
+    role VARCHAR(20) NOT NULL
+);
+
+ALTER TABLE npc ADD COLUMN family_id UUID REFERENCES family(id);
+ALTER TABLE npc ADD COLUMN gold_amount INTEGER NOT NULL DEFAULT 0;
+
+CREATE INDEX idx_relationship_npc_a ON relationship(npc_a_id);
+CREATE INDEX idx_relationship_npc_b ON relationship(npc_b_id);
+CREATE INDEX idx_family_member_npc ON family_member(npc_id);
+CREATE INDEX idx_family_member_family ON family_member(family_id);
+
+=================================================================
+
+CREATE UNIQUE INDEX uq_npc_one_spouse_a
+ON relationship (npc_a_id)
+WHERE relationship_type = 'SPOUSE';
+
+CREATE UNIQUE INDEX uq_npc_one_spouse_b
+ON relationship (npc_b_id)
+WHERE relationship_type = 'SPOUSE';
+
+===================================================================
+
+ALTER TABLE npc ADD COLUMN age INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE npc ADD COLUMN next_birthday_tick BIGINT NOT NULL DEFAULT 0;
+
+CREATE INDEX idx_npc_next_birthday ON npc(next_birthday_tick);
+
+===================================================================
+
+CREATE TABLE world_event (
+    id UUID PRIMARY KEY,
+    world_id UUID NOT NULL REFERENCES world(id) ON DELETE CASCADE,
+    tick BIGINT NOT NULL,
+    event_type VARCHAR(30) NOT NULL,
+    payload JSONB NOT NULL
+);
+
+CREATE INDEX idx_world_event_world_tick ON world_event(world_id, tick);
+
+===================================================================
+
