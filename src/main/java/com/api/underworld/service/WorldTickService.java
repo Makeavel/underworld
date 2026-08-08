@@ -22,6 +22,7 @@ public class WorldTickService {
     private final PregnancyService pregnancyService;
     private final AgingService agingService;
     private final WorldEventRecorderService eventRecorder;
+    private final MovementService movementService;
 
     public WorldTickResult advanceTick(UUID worldId) {
         World world = worldRepository.findByIdForUpdate(worldId)
@@ -79,6 +80,7 @@ public class WorldTickService {
         long newTick = previousTick + 1;
 
         List<InteractionEvent> interactions = interactionService.processInteractionsLog(worldId, previousTick);
+        List<MovementEvent> movements = movementService.processMovementLog(worldId);
         List<MarriageEvent> marriages = marriageService.processMarriagesLog(previousTick);
         List<ConceptionEvent> conceptions = pregnancyService.processConceptionsLog(previousTick);
         List<BirthEvent> births = pregnancyService.processBirthsLog(previousTick);
@@ -86,6 +88,7 @@ public class WorldTickService {
 
         // Persistindo o histórico — sempre associado ao tick que estava em processamento (previousTick)
         eventRecorder.recordAll(world, previousTick, WorldEventType.INTERACTION, interactions);
+        eventRecorder.recordAll(world, previousTick, WorldEventType.MOVEMENT, movements);
         eventRecorder.recordAll(world, previousTick, WorldEventType.MARRIAGE, marriages);
         eventRecorder.recordAll(world, previousTick, WorldEventType.CONCEPTION, conceptions);
         eventRecorder.recordAll(world, previousTick, WorldEventType.BIRTH, births);
@@ -96,7 +99,7 @@ public class WorldTickService {
 
         return new WorldTickDetailedReport(
                 world.getId(), previousTick, newTick,
-                interactions, marriages, conceptions, births, agedNpcs
+                interactions, movements , marriages, conceptions, births, agedNpcs
         );
     }
 

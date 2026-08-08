@@ -30,9 +30,9 @@ public interface SettlementRepository extends JpaRepository<Settlement, UUID> {
     List<Settlement> findPotentialOverlaps(
             @Param("worldId") UUID worldId,
             @Param("startX") int startX,
-            @Param("endX") int endX,
             @Param("startY") int startY,
-            @Param("endY") int endY
+            @Param("width") int width,
+            @Param("height") int height
     );
 
 }

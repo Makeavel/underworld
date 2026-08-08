@@ -4,7 +4,7 @@ public enum SettlementType {
 
     VILLAGE(7, 7),
 
-    KINGDOM(9, 9);
+    CAPITAL(9, 9);
 
     private final int minimumWidth;
     private final int minimumHeight;

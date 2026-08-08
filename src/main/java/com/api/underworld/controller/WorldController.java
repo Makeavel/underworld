@@ -4,6 +4,7 @@ package com.api.underworld.controller;
 import com.api.underworld.repository.TileRepository;
 import com.api.underworld.repository.WorldRepository;
 import com.api.underworld.service.WorldGenerationService;
+import com.api.underworld.settlement.Settlement;
 import com.api.underworld.world.Tile;
 import com.api.underworld.world.World;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,14 @@ public class WorldController {
         World world = worldGenerationService.generateWorld(name, width, height);
         return ResponseEntity.ok(world);
     }
+
+   /*  Criar cidade manualmente
+   @PostMapping("/{worldId}/settlements")
+    public ResponseEntity<Settlement> createSettlement(
+            @PathVariable UUID worldId,
+            @RequestBody CreateSettlementRequest request) {
+        // chama settlementService.createSettlement(...)
+    }*/
 
     @GetMapping("/{worldId}")
     public ResponseEntity<World> getWorld(@PathVariable UUID worldId) {

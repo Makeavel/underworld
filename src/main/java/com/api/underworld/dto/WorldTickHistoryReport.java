@@ -9,6 +9,7 @@ public record WorldTickHistoryReport(
         long tick,
         int stabilityLevelAtQuery,
         List<InteractionEvent> interactions,
+        List<MovementEvent> movements,
         List<MarriageEvent> marriages,
         List<ConceptionEvent> conceptions,
         List<BirthEvent> births,

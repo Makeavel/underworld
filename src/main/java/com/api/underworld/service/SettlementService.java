@@ -139,16 +139,13 @@ public class SettlementService {
             int width,
             int height
     ) {
-        int endX = startX + width - 1;  // testar, se não der, usar o width
-        int endY = startY + height - 1; // testar, se não der, usar o height
-
         List<Settlement> possibleOverlaps =
                 settlementRepository.findPotentialOverlaps(
                         world.getId(),
                         startX,
-                        endX, // testar, se não der, usar o width
                         startY,
-                        endY // testar, se não der, usar o height
+                        width,
+                        height
                 );
 
         if (!possibleOverlaps.isEmpty()) {
@@ -359,7 +356,7 @@ public class SettlementService {
      * Procura uma casa em qualquer assentamento existente.
      * Se não encontrar, constrói em um assentamento com espaço.
      */
-    public House findOrBuildHouse(World world) {
+    /*public House findOrBuildHouse(World world) {
         House availableHouse = findAvailableHouse(world.getId());
 
         if (availableHouse != null) {
@@ -379,6 +376,79 @@ public class SettlementService {
 
         throw new IllegalStateException(
                 "Não há casas disponíveis nem espaço para construir."
+        );
+    }*/
+
+    /**
+     * Procura uma casa em qualquer assentamento existente.
+     * Se não encontrar espaço em nenhum assentamento (ou não houver nenhum),
+     * cria uma nova vila (7x7) em uma posição livre do mundo.
+     */
+    public House findOrBuildHouse(World world) {
+        House availableHouse = findAvailableHouse(world.getId());
+
+        if (availableHouse != null) {
+            return availableHouse;
+        }
+
+        List<Settlement> settlements =
+                settlementRepository.findByWorldId(world.getId());
+
+        for (Settlement settlement : settlements) {
+            House builtHouse = buildHouseInsideSettlement(settlement);
+
+            if (builtHouse != null) {
+                return builtHouse;
+            }
+        }
+
+        // Nenhum assentamento existente tem espaço (ou não existe nenhum ainda).
+        // Cria uma nova vila automaticamente.
+        Settlement newVillage = createNewVillageWithAvailableSpace(world);
+
+        House houseInNewVillage = buildHouseInsideSettlement(newVillage);
+
+        if (houseInNewVillage == null) {
+            throw new IllegalStateException(
+                    "A vila foi criada, mas nenhuma casa pôde ser construída nela. " +
+                            "Verifique se o terreno da área é habitável."
+            );
+        }
+
+        return houseInNewVillage;
+    }
+
+    /**
+     * Procura, em toda a extensão do mundo, uma posição livre onde uma vila
+     * (7x7) possa ser criada sem sobrepor assentamentos existentes e sem
+     * ultrapassar os limites do mundo.
+     */
+    private Settlement createNewVillageWithAvailableSpace(World world) {
+        int villageWidth = SettlementType.VILLAGE.getMinimumWidth();
+        int villageHeight = SettlementType.VILLAGE.getMinimumHeight();
+
+        for (int x = 0; x <= world.getWidth() - villageWidth; x++) {
+            for (int y = 0; y <= world.getHeight() - villageHeight; y++) {
+                try {
+                    return createSettlement(
+                            world,
+                            "Vila " + (x) + "-" + (y),
+                            SettlementType.VILLAGE,
+                            x,
+                            y,
+                            villageWidth,
+                            villageHeight
+                    );
+                } catch (IllegalArgumentException ignored) {
+                    // Posição inválida (sobreposição, tile inexistente, etc).
+                    // Tenta a próxima posição.
+                }
+            }
+        }
+
+        throw new IllegalStateException(
+                "Não há espaço disponível no mundo para criar uma nova vila " +
+                        villageWidth + "x" + villageHeight + "."
         );
     }
 }
