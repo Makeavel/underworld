@@ -6,15 +6,14 @@ import com.api.underworld.repository.SettlementRepository;
 import com.api.underworld.repository.TileRepository;
 import com.api.underworld.settlement.House;
 import com.api.underworld.settlement.Settlement;
+import com.api.underworld.util.SettlementRules;
 import com.api.underworld.world.Tile;
 import com.api.underworld.world.World;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -26,6 +25,14 @@ public class SettlementService {
     private final HouseRepository houseRepository;
     private final TileRepository tileRepository;
 
+    /**
+     * Cria um assentamento após validar:
+     *
+     * - tamanho mínimo;
+     * - limites do mundo;
+     * - ausência de sobreposição;
+     * - existência dos tiles da área.
+     */
     public Settlement createSettlement(
             World world,
             String name,
@@ -35,9 +42,11 @@ public class SettlementService {
             int width,
             int height
     ) {
-        validateSettlementSize(type, width, height);
-        validateSettlementBounds(world, startX, startY, width, height);
-        validateAreaAvailable(world, startX, startY, width, height);
+        validateBasicDimensions(startX, startY, width, height);
+        validateMinimumSize(type, width, height);
+        validateWorldBounds(world, startX, startY, width, height);
+        validateNoOverlap(world, startX, startY, width, height);
+        validateTilesExist(world, startX, startY, width, height);
 
         Settlement settlement = new Settlement();
         settlement.setName(name);
@@ -55,7 +64,31 @@ public class SettlementService {
         return settlement;
     }
 
-    private void validateSettlementSize(
+    private void validateBasicDimensions(
+            int startX,
+            int startY,
+            int width,
+            int height
+    ) {
+        if (startX < 0 || startY < 0) {
+            throw new IllegalArgumentException(
+                    "As coordenadas iniciais não podem ser negativas."
+            );
+        }
+
+        if (width <= 0 || height <= 0) {
+            throw new IllegalArgumentException(
+                    "A largura e a altura devem ser maiores que zero."
+            );
+        }
+    }
+
+    /**
+     * Regra:
+     * - VILLAGE precisa ter pelo menos 7x7;
+     * - KINGDOM precisa ter pelo menos 9x9.
+     */
+    private void validateMinimumSize(
             SettlementType type,
             int width,
             int height
@@ -65,124 +98,155 @@ public class SettlementService {
                     "O assentamento " + type +
                             " precisa ter pelo menos " +
                             type.getMinimumWidth() + "x" +
-                            type.getMinimumHeight() + " tiles."
+                            type.getMinimumHeight() +
+                            " tiles."
             );
         }
     }
 
-    private void validateSettlementBounds(
+    /**
+     * Regra: o assentamento não pode ultrapassar o mundo.
+     */
+    private void validateWorldBounds(
             World world,
             int startX,
             int startY,
             int width,
             int height
     ) {
-        if (startX < 0
-                || startY < 0
-                || startX + width > world.getWidth()
-                || startY + height > world.getHeight()) {
+        int endX = startX + width - 1;
+        int endY = startY + height - 1;
+
+        if (endX >= world.getWidth() || endY >= world.getHeight()) {
+            throw new IllegalArgumentException(
+                    "O assentamento ultrapassa os limites do mundo. " +
+                            "Área solicitada: (" + startX + "," + startY + ") até (" +
+                            endX + "," + endY + "). " +
+                            "Limites do mundo: (" +
+                            (world.getWidth() - 1) + "," +
+                            (world.getHeight() - 1) + ")."
+            );
+        }
+    }
+
+    /**
+     * Regra: assentamentos não podem ocupar áreas sobrepostas.
+     */
+    private void validateNoOverlap(
+            World world,
+            int startX,
+            int startY,
+            int width,
+            int height
+    ) {
+        int endX = startX + width - 1;  // testar, se não der, usar o width
+        int endY = startY + height - 1; // testar, se não der, usar o height
+
+        List<Settlement> possibleOverlaps =
+                settlementRepository.findPotentialOverlaps(
+                        world.getId(),
+                        startX,
+                        endX, // testar, se não der, usar o width
+                        startY,
+                        endY // testar, se não der, usar o height
+                );
+
+        if (!possibleOverlaps.isEmpty()) {
+            Settlement conflict = possibleOverlaps.get(0);
 
             throw new IllegalArgumentException(
-                    "O assentamento ultrapassa os limites do mundo."
+                    "O assentamento se sobrepõe ao assentamento existente: "
+                            + conflict.getName()
             );
         }
     }
 
-    private void validateAreaAvailable(
+    /**
+     * Garante que todos os tiles da área existam no mundo.
+     */
+    private void validateTilesExist(
             World world,
             int startX,
             int startY,
             int width,
             int height
     ) {
-        List<Settlement> settlements =
-                settlementRepository.findByWorldId(world.getId());
-
-        for (Settlement existing : settlements) {
-            boolean overlaps = rectanglesOverlap(
-                    startX,
-                    startY,
-                    width,
-                    height,
-                    existing.getStartX(),
-                    existing.getStartY(),
-                    existing.getWidth(),
-                    existing.getHeight()
-            );
-
-            if (overlaps) {
-                throw new IllegalArgumentException(
-                        "A área escolhida já pertence a outro assentamento."
-                );
+        for (int x = startX; x < startX + width; x++) {
+            for (int y = startY; y < startY + height; y++) {
+                tileRepository
+                        .findByWorldIdAndXAndY(world.getId(), x, y)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "O tile (" + startX + "," + startY +
+                                                ") não existe no mundo."
+                                ));
             }
         }
     }
 
-    private boolean rectanglesOverlap(
-            int x1,
-            int y1,
-            int width1,
-            int height1,
-            int x2,
-            int y2,
-            int width2,
-            int height2
+    /**
+     * Cria casas dentro dos limites internos do assentamento.
+     *
+     * A borda externa fica livre para circulação.
+     */
+    private void createHousesInsideSettlement(
+            Settlement settlement
     ) {
-        return x1 < x2 + width2
-                && x1 + width1 > x2
-                && y1 < y2 + height2
-                && y1 + height1 > y2;
-    }
-
-    private void createHousesInsideSettlement(Settlement settlement) {
         World world = settlement.getWorld();
 
-        /*
-         * Usa apenas tiles PLAIN, TOWN ou CAPITAL como casas.
-         * Deixe uma borda de um tile para circulação.
-         */
-        for (int x = settlement.getStartX() + 1;
-             x < settlement.getEndX();
-             x++) {
+        int firstX = settlement.getStartX() + 1;
+        int lastX = settlement.getEndX() - 1;
 
-            for (int y = settlement.getStartY() + 1;
-                 y < settlement.getEndY();
-                 y++) {
+        int firstY = settlement.getStartY() + 1;
+        int lastY = settlement.getEndY() - 1;
 
-                Tile tile = tileRepository
-                        .findByWorldIdAndXAndY(world.getId(), x, y); // tinha orElse(null) aqui
-
-                if (tile == null) {
-                    continue;
-                }
-
-                switch (tile.getTerrainType()) {
-                    case PLAIN, TOWN, CAPITAL -> {
-                        createHouse(settlement, x, y);
-                    }
-                    default -> {
-                        // rios, montanhas, lagos e desertos não recebem casas
-                    }
-                }
+        for (int x = firstX; x <= lastX; x++) {
+            for (int y = firstY; y <= lastY; y++) {
+                tryCreateHouse(settlement, x, y);
             }
         }
     }
 
-    private House createHouse(
+    /**
+     * Cria uma casa somente se:
+     *
+     * - estiver dentro do assentamento;
+     * - estiver dentro do mundo;
+     * - não houver outra casa no tile;
+     * - o tile existir;
+     * - o terreno for habitável.
+     */
+    public House tryCreateHouse(
             Settlement settlement,
             int x,
             int y
     ) {
         World world = settlement.getWorld();
 
-        if (houseRepository
+        validateHousePositionInsideSettlement(settlement, x, y);
+        validatePositionInsideWorld(world, x, y);
+
+        Tile tile = tileRepository
+                .findByWorldIdAndXAndY(world.getId(), x, y)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "O tile da casa não existe no mundo."
+                        ));
+
+        validateHouseTerrain(tile);
+
+        House existingHouse = houseRepository
                 .findByWorldIdAndPositionXAndPositionY(
                         world.getId(),
                         x,
                         y
                 )
-                .isPresent()) {
-            return null;
+                .orElse(null);
+
+        if (existingHouse != null) {
+            throw new IllegalArgumentException(
+                    "Já existe uma casa no tile (" + x + "," + y + ")."
+            );
         }
 
         House house = new House();
@@ -196,117 +260,125 @@ public class SettlementService {
         return houseRepository.save(house);
     }
 
+    private void validateHousePositionInsideSettlement(
+            Settlement settlement,
+            int x,
+            int y
+    ) {
+        if (!settlement.contains(x, y)) {
+            throw new IllegalArgumentException(
+                    "A casa precisa estar dentro dos limites do assentamento."
+            );
+        }
+    }
+
+    private void validatePositionInsideWorld(
+            World world,
+            int x,
+            int y
+    ) {
+        if (x < 0
+                || y < 0
+                || x >= world.getWidth()
+                || y >= world.getHeight()) {
+            throw new IllegalArgumentException(
+                    "A casa ultrapassa os limites do mundo."
+            );
+        }
+    }
+
+    private void validateHouseTerrain(Tile tile) {
+        if (!SettlementRules.canBuildHouseOn(
+                tile.getTerrainType()
+        )) {
+            throw new IllegalArgumentException(
+                    "Não é possível construir uma casa no terreno "
+                            + tile.getTerrainType() +
+                            ". Terrenos proibidos: RIVER, LAKE e MOUNTAIN."
+            );
+        }
+    }
+
+    /**
+     * Procura uma casa livre para um novo NPC.
+     */
     public House findAvailableHouse(UUID worldId) {
-        return houseRepository.findAvailableHouses(worldId)
+        return houseRepository
+                .findAvailableHousesForUpdate(worldId)
                 .stream()
                 .findFirst()
                 .orElse(null);
     }
 
-    public House buildHouseForFamily(World world) {
-        List<Settlement> settlements =
-                settlementRepository.findByWorldId(world.getId());
-
-        /*
-         * Primeiro tenta construir em um assentamento existente.
-         */
-        for (Settlement settlement : settlements) {
-            House house = buildHouseInsideSettlement(settlement);
-
-            if (house != null) {
-                return house;
-            }
-        }
-
-        /*
-         * Se não houver assentamento com espaço, cria uma nova vila.
-         */
-        Settlement village = findSpaceForNewVillage(world);
-
-        if (village == null) {
-            throw new IllegalStateException(
-                    "Não há espaço suficiente para construir uma nova vila."
-            );
-        }
-
-        return village.getHouses()
-                .stream()
-                .findFirst()
-                .orElseThrow(() ->
-                        new IllegalStateException(
-                                "A nova vila foi criada sem casas."
-                        ));
-    }
-
-    private House buildHouseInsideSettlement(Settlement settlement) {
-        World world = settlement.getWorld();
-
-        for (int x = settlement.getStartX() + 1;
-             x < settlement.getEndX();
+    /**
+     * Constrói uma casa em um assentamento existente.
+     */
+    public House buildHouseInsideSettlement(
+            Settlement settlement
+    ) {
+        for (int x = settlement.getStartX();
+             x <= settlement.getEndX();
              x++) {
 
-            for (int y = settlement.getStartY() + 1;
-                 y < settlement.getEndY();
+            for (int y = settlement.getStartY();
+                 y <= settlement.getEndY();
                  y++) {
 
-                Optional<House> existing =
-                        houseRepository.findByWorldIdAndPositionXAndPositionY(
-                                world.getId(),
+                if (houseRepository
+                        .findByWorldIdAndPositionXAndPositionY(
+                                settlement.getWorld().getId(),
                                 x,
                                 y
-                        );
-
-                if (existing.isPresent()) {
+                        )
+                        .isPresent()) {
                     continue;
                 }
 
                 Tile tile = tileRepository
-                        .findByWorldIdAndXAndY(world.getId(), x, y); // tinha orElse(null) aqui
+                        .findByWorldIdAndXAndY(
+                                settlement.getWorld().getId(),
+                                x,
+                                y
+                        )
+                        .orElse(null);
 
-                if (tile == null) {
+                if (tile == null
+                        || !SettlementRules.canBuildHouseOn(
+                        tile.getTerrainType())) {
                     continue;
                 }
 
-                if (tile.getTerrainType() !=
-                        com.api.underworld.enums.TerrainType.PLAIN
-                        && tile.getTerrainType() !=
-                        com.api.underworld.enums.TerrainType.TOWN
-                        && tile.getTerrainType() !=
-                        com.api.underworld.enums.TerrainType.CAPITAL) {
-                    continue;
-                }
-
-                return createHouse(settlement, x, y);
+                return tryCreateHouse(settlement, x, y);
             }
         }
 
         return null;
     }
 
-    private Settlement findSpaceForNewVillage(World world) {
-        int villageWidth = SettlementType.VILLAGE.getMinimumWidth();
-        int villageHeight = SettlementType.VILLAGE.getMinimumHeight();
+    /**
+     * Procura uma casa em qualquer assentamento existente.
+     * Se não encontrar, constrói em um assentamento com espaço.
+     */
+    public House findOrBuildHouse(World world) {
+        House availableHouse = findAvailableHouse(world.getId());
 
-        for (int x = 0; x <= world.getWidth() - villageWidth; x++) {
-            for (int y = 0; y <= world.getHeight() - villageHeight; y++) {
-                try {
-                    return createSettlement(
-                            world,
-                            "Nova Vila",
-                            SettlementType.VILLAGE,
-                            x,
-                            y,
-                            villageWidth,
-                            villageHeight
-                    );
-                } catch (IllegalArgumentException ignored) {
-                    /*
-                     * Tenta a próxima posição.
-                     */
-                }
+        if (availableHouse != null) {
+            return availableHouse;
+        }
+
+        List<Settlement> settlements =
+                settlementRepository.findByWorldId(world.getId());
+
+        for (Settlement settlement : settlements) {
+            House builtHouse = buildHouseInsideSettlement(settlement);
+
+            if (builtHouse != null) {
+                return builtHouse;
             }
         }
 
-        return null;
+        throw new IllegalStateException(
+                "Não há casas disponíveis nem espaço para construir."
+        );
     }
 }

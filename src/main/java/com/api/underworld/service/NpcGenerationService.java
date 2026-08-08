@@ -105,8 +105,9 @@ public class NpcGenerationService {
             return availableHouse;
         }
 
-        return settlementService.buildHouseForFamily(world);
+        return settlementService.findOrBuildHouse(world);
     }
+
     private String randomName(Sex sex) {
         String[] pool = sex == Sex.MALE ? MALE_NAMES : FEMALE_NAMES;
         return pool[RANDOM.nextInt(pool.length)];
