@@ -8,6 +8,7 @@ import com.api.underworld.npc.NpcAttributes;
 import com.api.underworld.repository.NpcAttributesRepository;
 import com.api.underworld.repository.NpcRepository;
 import com.api.underworld.repository.TileRepository;
+import com.api.underworld.settlement.House;
 import com.api.underworld.util.SimulationConstants;
 import com.api.underworld.world.Tile;
 import com.api.underworld.world.World;
@@ -27,6 +28,7 @@ public class NpcGenerationService {
     private final NpcRepository npcRepository;
     private final NpcAttributesRepository npcAttributesRepository;
     private final TileRepository tileRepository;
+    private final SettlementService settlementService;
 
     private static final Random RANDOM = new Random();
 
@@ -44,6 +46,7 @@ public class NpcGenerationService {
 
     public List<Npc> generateNpcs(World world, int quantity) {
 
+        // remove esse habitabletiles depois?
         List<Tile> habitableTiles = tileRepository.findByWorldId(world.getId()).stream()
                 .filter(tile -> !UNINHABITABLE.contains(tile.getTerrainType()))
                 .toList();
@@ -56,12 +59,13 @@ public class NpcGenerationService {
         long currentTick = world.getCurrentTick();
 
         for (int i = 0; i < quantity; i++) {
-            Tile tile = habitableTiles.get(RANDOM.nextInt(habitableTiles.size()));
             Sex sex = RANDOM.nextBoolean() ? Sex.MALE : Sex.FEMALE;
 
-            int desiredAge = 18 + RANDOM.nextInt(42); // 18 a 59 anos
+            int desiredAge = 18 + RANDOM.nextInt(42); // 18 a 59 anos <- olha isso aqui dps
             long birthTick = currentTick - (desiredAge * SimulationConstants.DAYS_PER_YEAR);
             long nextBirthdayTick = SimulationConstants.calculateNextBirthdayTick(birthTick, desiredAge);
+
+            House house = resolveHouseForNewNpc(world);
 
             Npc npc = new Npc();
             npc.setName(randomName(sex));
@@ -71,8 +75,9 @@ public class NpcGenerationService {
             npc.setNextBirthdayTick(nextBirthdayTick);
             npc.setStatus(NpcStatus.ALIVE);
             npc.setWorld(world);
-            npc.setPositionX(tile.getX());
-            npc.setPositionY(tile.getY());
+            npc.setHouse(house);
+            npc.setPositionX(house.getPositionX());
+            npc.setPositionY(house.getPositionY());
 
             npc = npcRepository.save(npc);
 
@@ -93,6 +98,15 @@ public class NpcGenerationService {
         return generated;
     }
 
+    private House resolveHouseForNewNpc(World world) {
+        House availableHouse = settlementService.findAvailableHouse(world.getId());
+
+        if (availableHouse != null) {
+            return availableHouse;
+        }
+
+        return settlementService.buildHouseForFamily(world);
+    }
     private String randomName(Sex sex) {
         String[] pool = sex == Sex.MALE ? MALE_NAMES : FEMALE_NAMES;
         return pool[RANDOM.nextInt(pool.length)];

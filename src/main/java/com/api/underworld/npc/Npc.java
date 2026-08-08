@@ -2,6 +2,7 @@ package com.api.underworld.npc;
 
 import com.api.underworld.enums.NpcStatus;
 import com.api.underworld.enums.Sex;
+import com.api.underworld.settlement.House;
 import com.api.underworld.world.World;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -57,4 +58,8 @@ public class Npc {
 
     @Column(name = "gold_amount", nullable = false)
     private int goldAmount = 0; // "bens" simplificados por enquanto
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "house_id", nullable = false)
+    private House house;
 }

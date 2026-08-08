@@ -2,7 +2,7 @@ package com.api.underworld.event;
 
 import com.api.underworld.enums.WorldEventType;
 import com.api.underworld.world.World;
-import io.hypersistence.utils.hibernate.type.json.JsonType;
+//import io.hypersistence.utils.hibernate.type.json.JsonType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -37,6 +37,6 @@ public class WorldEvent {
      * Payload flexível em JSON. Estrutura varia conforme o eventType
      * (ver DTOs de evento já existentes: InteractionEvent, MarriageEvent, etc.)
      */
-    @Column(columnDefinition = "jsonb", nullable = false)
-    private String payload;
+   // @Column(columnDefinition = "jsonb", nullable = false)
+   // private String payload;
 }

@@ -1,5 +1,6 @@
 package com.api.underworld.npc;
 
+import com.api.underworld.settlement.House;
 import com.api.underworld.world.Tile;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -32,9 +33,9 @@ public class Family {
     @JoinColumn(name = "mother_id")
     private Npc mother;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "home_tile_id")
-    private Tile homeTile;
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "home_house_id", unique = true)
+    private House homeHouse;
 
     @Column(name = "founded_tick", nullable = false)
     private long foundedTick;

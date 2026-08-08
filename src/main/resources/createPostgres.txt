@@ -155,3 +155,41 @@ CREATE INDEX idx_world_event_world_tick ON world_event(world_id, tick);
 
 ===================================================================
 
+CREATE TABLE settlement (
+    id UUID PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    type VARCHAR(30) NOT NULL,
+    start_x INTEGER NOT NULL,
+    start_y INTEGER NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    world_id UUID NOT NULL REFERENCES world(id) ON DELETE CASCADE,
+    CONSTRAINT uk_settlement_position
+        UNIQUE (world_id, start_x, start_y)
+);
+
+CREATE TABLE house (
+    id UUID PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    position_x INTEGER NOT NULL,
+    position_y INTEGER NOT NULL,
+    capacity INTEGER NOT NULL DEFAULT 6,
+    world_id UUID NOT NULL REFERENCES world(id) ON DELETE CASCADE,
+    settlement_id UUID NOT NULL REFERENCES settlement(id) ON DELETE CASCADE,
+    family_id UUID UNIQUE REFERENCES family(id)
+);
+
+ALTER TABLE family
+    ADD COLUMN home_house_id UUID UNIQUE REFERENCES house(id);
+
+ALTER TABLE npc
+    ADD COLUMN house_id UUID REFERENCES house(id);
+
+====================================================================
+
+-- Depois de associar todos os NPCs a alguma casa:
+ALTER TABLE npc
+    ALTER COLUMN house_id SET NOT NULL;
+
+====================================================================
+

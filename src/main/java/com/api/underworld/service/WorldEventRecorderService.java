@@ -25,7 +25,7 @@ public class WorldEventRecorderService {
             worldEvent.setWorld(world);
             worldEvent.setTick(tick);
             worldEvent.setEventType(type);
-            worldEvent.setPayload(objectMapper.writeValueAsString(event));
+           // worldEvent.setPayload(objectMapper.writeValueAsString(event));
             worldEventRepository.save(worldEvent);
         }
     }

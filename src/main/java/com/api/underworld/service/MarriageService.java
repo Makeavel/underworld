@@ -3,9 +3,11 @@ package com.api.underworld.service;
 import com.api.underworld.dto.MarriageEvent;
 import com.api.underworld.enums.FamilyRole;
 import com.api.underworld.enums.RelationshipType;
+import com.api.underworld.enums.Sex;
 import com.api.underworld.enums.TerrainType;
 import com.api.underworld.npc.*;
 import com.api.underworld.repository.*;
+import com.api.underworld.settlement.House;
 import com.api.underworld.world.Tile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,8 @@ public class MarriageService {
     private final FamilyMemberRepository familyMemberRepository;
     private final NpcRepository npcRepository;
     private final TileRepository tileRepository;
+    private final SettlementService settlementService;
+    private final HouseRepository houseRepository;
 
     private static final Random RANDOM = new Random();
     private static final List<TerrainType> HOME_TERRAINS = List.of(TerrainType.TOWN, TerrainType.CAPITAL);
@@ -39,20 +43,32 @@ public class MarriageService {
             return null;
         }
 
-        Npc husband = relationship.getNpcA().getSex() == com.api.underworld.enums.Sex.MALE
+        Npc husband = relationship.getNpcA().getSex() == Sex.MALE
                 ? relationship.getNpcA() : relationship.getNpcB();
-        Npc wife = relationship.getNpcA().getSex() == com.api.underworld.enums.Sex.FEMALE
+        Npc wife = relationship.getNpcA().getSex() == Sex.FEMALE
                 ? relationship.getNpcA() : relationship.getNpcB();
 
-        Tile homeTile = findAvailableHomeTile(husband.getWorld().getId());
+        // Guarda as casas antigas ANTES de qualquer mudança de residência.
+        House husbandOldHouse = husband.getHouse();
+        House wifeOldHouse = wife.getHouse();
+
+        House house = settlementService.findAvailableHouse(husband.getWorld().getId());
+
+        if (house == null) {
+            house = settlementService.buildHouseForFamily(husband.getWorld());
+        }
 
         Family family = new Family();
         family.setSurname(husband.getName() + " Family");
         family.setFather(husband);
         family.setMother(wife);
-        family.setHomeTile(homeTile);
+        family.setHomeHouse(house);
         family.setFoundedTick(currentTick);
+
         family = familyRepository.save(family);
+
+        house.setFamily(family);
+        houseRepository.save(house);
 
         addMember(family, husband, FamilyRole.FATHER);
         addMember(family, wife, FamilyRole.MOTHER);
@@ -60,15 +76,21 @@ public class MarriageService {
         husband.setFamily(family);
         wife.setFamily(family);
 
-        if (homeTile != null) {
-            husband.setPositionX(homeTile.getX());
-            husband.setPositionY(homeTile.getY());
-            wife.setPositionX(homeTile.getX());
-            wife.setPositionY(homeTile.getY());
-        }
+        husband.setHouse(house);
+        wife.setHouse(house);
+
+        husband.setPositionX(house.getPositionX());
+        husband.setPositionY(house.getPositionY());
+
+        wife.setPositionX(house.getPositionX());
+        wife.setPositionY(house.getPositionY());
 
         npcRepository.save(husband);
         npcRepository.save(wife);
+
+        // Libera as casas antigas, se estiverem realmente vazias após a mudança.
+        releaseOldHouseIfEmpty(husbandOldHouse, house, husband, wife);
+        releaseOldHouseIfEmpty(wifeOldHouse, house, husband, wife);
 
         relationship.setRelationshipType(RelationshipType.SPOUSE);
         relationshipRepository.save(relationship);
@@ -122,8 +144,8 @@ public class MarriageService {
                         family.getId(),
                         family.getFather().getId(), family.getFather().getName(),
                         family.getMother().getId(), family.getMother().getName(),
-                        family.getHomeTile() != null ? family.getHomeTile().getX() : null,
-                        family.getHomeTile() != null ? family.getHomeTile().getY() : null
+                        family.getHomeHouse() != null ? family.getHomeHouse().getPositionX() : null,
+                        family.getHomeHouse() != null ? family.getHomeHouse().getPositionY() : null
                 ));
             }
         }
@@ -143,6 +165,29 @@ public class MarriageService {
         return homeTiles.get(RANDOM.nextInt(homeTiles.size()));
     }
 
+    private void releaseOldHouseIfEmpty(House oldHouse, House newHouse, Npc husband, Npc wife) {
+        if (oldHouse == null) {
+            return; // NPC não tinha casa anterior (não deveria ocorrer, mas por segurança)
+        }
+
+        if (oldHouse.getId().equals(newHouse.getId())) {
+            return; // Já é a mesma casa nova — nada a liberar
+        }
+
+        long remainingResidents = npcRepository.countOtherResidents(
+                oldHouse.getId(),
+                husband.getId(),
+                wife.getId()
+        );
+
+        if (remainingResidents == 0) {
+            oldHouse.setFamily(null);
+            houseRepository.save(oldHouse);
+        }
+        // Se remainingResidents > 0, a casa continua ocupada por outros
+        // membros (ex: pais do NPC que ainda moram lá) e não deve ser liberada.
+    }
+
     private void addMember(Family family, Npc npc, FamilyRole role) {
         FamilyMember member = new FamilyMember();
         member.setFamily(family);
@@ -156,12 +201,14 @@ public class MarriageService {
      */
     public void addChild(Family family, Npc child) {
         child.setFamily(family);
+        child.setHouse(family.getHomeHouse());
 
-        if (family.getHomeTile() != null) {
-            child.setPositionX(family.getHomeTile().getX());
-            child.setPositionY(family.getHomeTile().getY());
+        House house = family.getHomeHouse();
+
+        if (house != null) {
+            child.setPositionX(house.getPositionX());
+            child.setPositionY(house.getPositionY());
         }
-
         npcRepository.save(child);
         addMember(family, child, FamilyRole.CHILD);
     }

@@ -12,10 +12,19 @@ public interface NpcRepository extends JpaRepository<Npc, UUID> {
 
     List<Npc> findByWorldId(UUID worldId);
     List<Npc> findByWorldIdAndPositionXAndPositionY(UUID worldId, int x, int y);
-    @Query("""
-    SELECT n
-    FROM Npc n
-    WHERE n.world.id = :worldId
-      AND n.status = 'ALIVE' """)
+    @Query(""" 
+        SELECT n FROM Npc n WHERE n.world.id = :worldId AND n.status = 'ALIVE' 
+    """)
     List<Npc> findAliveByWorldId(@Param("worldId") UUID worldId);
+
+    @Query("""
+        SELECT COUNT(n)FROM Npc n WHERE n.house.id = :houseId
+          AND n.status = 'ALIVE'
+          AND n.id NOT IN (:npcAId, :npcBId)
+    """)
+    long countOtherResidents(
+            @Param("houseId") UUID houseId,
+            @Param("npcAId") UUID npcAId,
+            @Param("npcBId") UUID npcBId
+    );
 }

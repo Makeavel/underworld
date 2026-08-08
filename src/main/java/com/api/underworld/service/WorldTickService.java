@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@Transactional
 @RequiredArgsConstructor
 public class WorldTickService {
 
@@ -22,7 +23,6 @@ public class WorldTickService {
     private final AgingService agingService;
     private final WorldEventRecorderService eventRecorder;
 
-    @Transactional
     public WorldTickResult advanceTick(UUID worldId) {
         World world = worldRepository.findByIdForUpdate(worldId)
                 .orElseThrow(() ->
