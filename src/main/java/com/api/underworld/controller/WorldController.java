@@ -1,10 +1,10 @@
 package com.api.underworld.controller;
 
 
+import com.api.underworld.dto.GenerateWorldRequest;
 import com.api.underworld.repository.TileRepository;
 import com.api.underworld.repository.WorldRepository;
 import com.api.underworld.service.WorldGenerationService;
-import com.api.underworld.settlement.Settlement;
 import com.api.underworld.world.Tile;
 import com.api.underworld.world.World;
 import lombok.RequiredArgsConstructor;
@@ -23,13 +23,30 @@ public class WorldController {
     private final WorldRepository worldRepository;
     private final TileRepository tileRepository;
 
-    @PostMapping
+   /* @PostMapping
     public ResponseEntity<World> createWorld(
             @RequestParam String name,
             @RequestParam(defaultValue = "50") int width,
             @RequestParam(defaultValue = "50") int height) {
 
         World world = worldGenerationService.generateWorld(name, width, height);
+        return ResponseEntity.ok(world);
+    }
+*/
+    @PostMapping("/")
+    public ResponseEntity<World> generateWorld(
+            @RequestBody GenerateWorldRequest request
+    ) {
+        World world = worldGenerationService.generateWorld(
+                request.name(),
+                request.width(),
+                request.height(),
+                request.seed(),
+                request.riverCount(),
+                request.villageCount(),
+                request.capitalCount()
+        );
+
         return ResponseEntity.ok(world);
     }
 

@@ -11,6 +11,7 @@ import com.api.underworld.world.Tile;
 import com.api.underworld.world.World;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -18,7 +19,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
+
 public class SettlementService {
 
     private final SettlementRepository settlementRepository;
@@ -33,6 +34,7 @@ public class SettlementService {
      * - ausência de sobreposição;
      * - existência dos tiles da área.
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Settlement createSettlement(
             World world,
             String name,
@@ -47,6 +49,8 @@ public class SettlementService {
         validateWorldBounds(world, startX, startY, width, height);
         validateNoOverlap(world, startX, startY, width, height);
         validateTilesExist(world, startX, startY, width, height);
+        validateMajorityHabitableTerrain(world, startX, startY, width, height);
+        validateNoOverlap(world, startX, startY, width, height);
 
         Settlement settlement = new Settlement();
         settlement.setName(name);
@@ -213,6 +217,7 @@ public class SettlementService {
      * - o tile existir;
      * - o terreno for habitável.
      */
+    @Transactional
     public House tryCreateHouse(
             Settlement settlement,
             int x,
@@ -257,6 +262,42 @@ public class SettlementService {
         return houseRepository.save(house);
     }
 
+    /**
+     * Garante que a maior parte da área do assentamento seja terreno habitável,
+     * evitando que reinos/vilas sejam criados majoritariamente sobre água ou montanha.
+     */
+    private void validateMajorityHabitableTerrain(
+            World world,
+            int startX,
+            int startY,
+            int width,
+            int height
+    ) {
+        int totalTiles = width * height;
+        int habitableTiles = 0;
+
+        for (int x = startX; x < startX + width; x++) {
+            for (int y = startY; y < startY + height; y++) {
+                Tile tile = tileRepository.findByWorldIdAndXAndY(world.getId(), x, y)
+                        .orElse(null);
+
+                if (tile != null && SettlementRules.canBuildHouseOn(tile.getTerrainType())) {
+                    habitableTiles++;
+                }
+            }
+        }
+
+        double habitableRatio = (double) habitableTiles / totalTiles;
+
+        if (habitableRatio < 0.6) {
+            throw new IllegalArgumentException(
+                    "A área possui terreno majoritariamente inabitável (" +
+                            String.format("%.0f%%", habitableRatio * 100) +
+                            " habitável). Mínimo exigido: 60%."
+            );
+        }
+    }
+
     private void validateHousePositionInsideSettlement(
             Settlement settlement,
             int x,
@@ -299,6 +340,7 @@ public class SettlementService {
     /**
      * Procura uma casa livre para um novo NPC.
      */
+    @Transactional
     public House findAvailableHouse(UUID worldId) {
         return houseRepository
                 .findAvailableHousesForUpdate(worldId)
@@ -310,6 +352,7 @@ public class SettlementService {
     /**
      * Constrói uma casa em um assentamento existente.
      */
+    @Transactional
     public House buildHouseInsideSettlement(
             Settlement settlement
     ) {
@@ -384,6 +427,7 @@ public class SettlementService {
      * Se não encontrar espaço em nenhum assentamento (ou não houver nenhum),
      * cria uma nova vila (7x7) em uma posição livre do mundo.
      */
+    @Transactional
     public House findOrBuildHouse(World world) {
         House availableHouse = findAvailableHouse(world.getId());
 
@@ -423,6 +467,7 @@ public class SettlementService {
      * (7x7) possa ser criada sem sobrepor assentamentos existentes e sem
      * ultrapassar os limites do mundo.
      */
+
     private Settlement createNewVillageWithAvailableSpace(World world) {
         int villageWidth = SettlementType.VILLAGE.getMinimumWidth();
         int villageHeight = SettlementType.VILLAGE.getMinimumHeight();

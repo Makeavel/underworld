@@ -7,3 +7,80 @@ Fase 4 — Famílias: casamento, nascimento, Family
 Fase 5 — Profissões e Hierarquia
 Fase 6 — Interação do Jogador
 Fase 7 — Regras do Anime: Taboo Index, eventos especiais, Sacred Arts
+
+- Interações adicionais dos NPCs (LLM?)
+  - Conversas
+  - Troca de itens
+  - Pedidos Casamento (Sei que já tem casamento, mas digo formalizar um pedido com o aceite do outro NPC)
+  - Eventos especiais (festas, feriados, etc.)
+  - Interação (brigas, rivalidades, confiança, brincadeira, etc.)
+  - Alianças e amizades
+
+- Animais
+    - Nome
+    - Descrição
+    - Status de saúde
+    - Tipo (doméstico, selvagem, de estimação, etc.)
+    - Habilidades
+    - Comida preferida
+    - Comportamento (ex: agressivo, dócil, brincalhão, etc
+    - NPCs podem ter animais de estimação
+    - NPCs podem interagir com animais (ex: alimentar, brincar, treinar, etc.)
+
+- Transporte
+    - NPCs podem se deslocar entre regiões usando transporte público ou privado
+    - Tipos de transporte: andar, cavalo, carroça, (camelo -> deserto), bicicleta, etc.
+    - Teletransporte (poucos portais no mundo - ficam em cidades grandes, usar é muito caro, mas é rápido)
+    - Custo do transporte
+    - Tempo de viagem
+    - NPCs podem ter preferências de transporte (ex: alguns preferem carro, outros preferem transporte público)
+    - NPCs podem ter horários específicos para se deslocar (ex: trabalho, escola, lazer)
+
+- Sistema de Clima
+  - Tipos de clima: ensolarado, chuvoso, nublado, nevado, tempestade, etc.
+  - Efeito do clima nos npcs/animais/profissões
+
+- Profissão
+  - Nome
+  - Descrição
+  - Habilidades
+  - Requisitos
+  - Nível de Proficiência ( NPC )
+  - Localização da empresa (Pós criação do mapa ?)
+  - Salário
+  - Efeito do clima na profissão
+  - Hierarquia
+        - Nível
+        - Responsabilidades
+        - Benefícios
+        - Requisitos de promoção
+  - NPC precisa se deslocar até o local de trabalho
+
+- Mercado ( NPCs podem comprar e vender itens? )
+  - Nome
+  - Descrição
+  - Localização
+  - Itens disponíveis
+  - Preços
+  - NPCs que frequentam o mercado
+  - NPC só pode gastar o dinheiro que possui
+        - Se for um casal e moradores da mesma casa, ambos compartilham da mesma economia
+  - NPCs podem vender itens que possuem, mas não podem vender itens que não possuem
+  - Criar itens perecíveis (?) , que podem estragar com o tempo, e NPCs podem comprar e vender esses itens
+
+- Feriados e Eventos Especiais
+  - Nome do feriado/evento
+  - Data de ocorrência
+  - Descrição
+  - Tradições e costumes
+  - NPCs podem participar de eventos especiais (ex: festas, celebrações, etc.)
+  - NPCs podem ter preferências por certos feriados/eventos (ex: alguns gostam de festas, outros preferem ficar em casa)
+  - NPCs podem ter interações específicas durante feriados/eventos (ex: dar presentes, participar de jogos, etc.)
+
+- Agricultura e Pecuária
+  - Tipos de plantações e animais
+  - Agricultura e Pecuária é ao redor de Cidades e Vilas
+  - NPCs podem trabalhar na agricultura/pecuária
+  - NPCs podem comprar/vender produtos agrícolas/pecuários
+  - Efeito do clima na agricultura/pecuária
+
