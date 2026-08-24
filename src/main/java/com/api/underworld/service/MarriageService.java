@@ -48,6 +48,9 @@ public class MarriageService {
         Npc wife = relationship.getNpcA().getSex() == Sex.FEMALE
                 ? relationship.getNpcA() : relationship.getNpcB();
 
+        validateSameWorld(husband, wife);
+        validateNotAlreadyMarried(husband, wife);
+
         // Guarda as casas antigas ANTES de qualquer mudança de residência.
         House husbandOldHouse = husband.getHouse();
         House wifeOldHouse = wife.getHouse();
@@ -55,8 +58,10 @@ public class MarriageService {
         House house = settlementService.findAvailableHouse(husband.getWorld().getId());
 
         if (house == null) {
-            house = settlementService.buildHouseForFamily(husband.getWorld());
+            house = settlementService.findOrBuildHouse(husband.getWorld());
         }
+
+        validateHouseForMarriage(house, husband, wife);
 
         Family family = new Family();
         family.setSurname(husband.getName() + " Family");
@@ -94,6 +99,8 @@ public class MarriageService {
 
         relationship.setRelationshipType(RelationshipType.SPOUSE);
         relationshipRepository.save(relationship);
+
+        validateSpouseHouseConsistency(husband, wife);
 
         return family;
     }
@@ -153,6 +160,36 @@ public class MarriageService {
         return events;
     }
 
+    private void validateHouseForMarriage(House house, Npc husband, Npc wife) {
+        if (house == null) {
+            throw new IllegalArgumentException(
+                    "O casal precisa possuir uma casa."
+            );
+        }
+
+        if (house.getFamily() != null) {
+            throw new IllegalStateException(
+                    "A casa já pertence a outra família."
+            );
+        }
+
+        if (!house.getWorld().getId().equals(
+                husband.getWorld().getId()
+        )) {
+            throw new IllegalStateException(
+                    "A casa pertence a outro mundo."
+            );
+        }
+
+        if (!house.getWorld().getId().equals(
+                wife.getWorld().getId()
+        )) {
+            throw new IllegalStateException(
+                    "Os NPCs não pertencem ao mesmo mundo."
+            );
+        }
+    }
+
     private Tile findAvailableHomeTile(java.util.UUID worldId) {
         List<Tile> homeTiles = tileRepository.findByWorldId(worldId).stream()
                 .filter(tile -> HOME_TERRAINS.contains(tile.getTerrainType()))
@@ -194,6 +231,61 @@ public class MarriageService {
         member.setNpc(npc);
         member.setRole(role);
         familyMemberRepository.save(member);
+    }
+
+    private void validateSameWorld(Npc husband, Npc wife) {
+        if (husband.getWorld() == null
+                || wife.getWorld() == null) {
+            throw new IllegalStateException(
+                    "Os NPCs precisam estar vinculados a um mundo."
+            );
+        }
+
+        if (!husband.getWorld().getId().equals(
+                wife.getWorld().getId()
+        )) {
+            throw new IllegalStateException(
+                    "NPCs de mundos diferentes não podem se casar."
+            );
+        }
+    }
+
+    private void validateNotAlreadyMarried(Npc husband, Npc wife) {
+        if (relationshipRepository.isMarried(
+                husband.getId()
+        )) {
+            throw new IllegalStateException(
+                    "O NPC masculino já possui um cônjuge."
+            );
+        }
+
+        if (relationshipRepository.isMarried(
+                wife.getId()
+        )) {
+            throw new IllegalStateException(
+                    "O NPC feminino já possui um cônjuge."
+            );
+        }
+    }
+
+    private void validateSpouseHouseConsistency(
+            Npc npcA,
+            Npc npcB
+    ) {
+        if (npcA.getHouse() == null
+                || npcB.getHouse() == null) {
+            throw new IllegalStateException(
+                    "NPCs casados não podem ficar sem casa."
+            );
+        }
+
+        if (!npcA.getHouse().getId().equals(
+                npcB.getHouse().getId()
+        )) {
+            throw new IllegalStateException(
+                    "NPCs casados precisam estar vinculados à mesma casa."
+            );
+        }
     }
 
     /**

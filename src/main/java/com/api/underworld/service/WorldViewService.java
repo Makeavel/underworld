@@ -94,8 +94,8 @@ public class WorldViewService {
                 .map(fm -> fm.getNpc().getName())
                 .toList();
 
-        Integer homeX = family.getHomeTile() != null ? family.getHomeTile().getX() : null;
-        Integer homeY = family.getHomeTile() != null ? family.getHomeTile().getY() : null;
+        Integer homeX = family.getHomeHouse() != null ? family.getHomeHouse().getPositionX() : null;
+        Integer homeY = family.getHomeHouse() != null ? family.getHomeHouse().getPositionY() : null;
 
         return new FamilySummaryDTO(
                 family.getId(),

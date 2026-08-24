@@ -1,20 +1,12 @@
 package com.api.underworld.service;
 
-
-import com.api.underworld.enums.RegionType;
-import com.api.underworld.enums.TerrainType;
-import com.api.underworld.repository.RegionRepository;
-import com.api.underworld.repository.TileRepository;
+import com.api.underworld.enums.SettlementType;
 import com.api.underworld.repository.WorldRepository;
-import com.api.underworld.world.Region;
-import com.api.underworld.world.Tile;
 import com.api.underworld.world.World;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Random;
 
 @Service
@@ -22,107 +14,97 @@ import java.util.Random;
 @Transactional
 public class WorldGenerationService {
 
-
     private final WorldRepository worldRepository;
-    private final RegionRepository regionRepository;
-    private final TileRepository tileRepository;
+    private final TerrainGenerationService terrainGenerationService;
+    private final RiverGenerationService riverGenerationService;
+    private final SettlementService settlementService;
+    private final RoadGenerationService roadGenerationService;
 
-    private static final Random RANDOM = new Random();
-
-
-    public World generateWorld(String worldName, int width, int height) {
-
+    /**
+     * Orquestra a geração completa e procedural do mundo, na ordem correta:
+     *
+     * 1. Terreno base (ruído de elevação → biomas)
+     * 2. Rios (rastro contínuo a partir de nascentes em montanhas)
+     * 3. Assentamentos (vilas e reinos em terrenos habitáveis)
+     * 4. Estradas (conectando assentamentos via A*)
+     */
+    public World generateWorld(
+            String name,
+            int width,
+            int height,
+            long seed,
+            int riverCount,
+            int villageCount,
+            int capitalCount
+    ) {
         World world = new World();
-
-        world.setName(worldName);
+        world.setName(name);
         world.setWidth(width);
         world.setHeight(height);
+        world.setCurrentTick(0);
+        world.setStabilityLevel(100);
+
         world = worldRepository.save(world);
 
-        // Cria as 4 regiões (impérios humanos), dividindo a matriz em quadrantes
-        Region norlangarth = createRegion(world, "Norlangarth", RegionType.HUMAN_EMPIRE);
-        Region sudlangarth = createRegion(world, "Sudlangarth", RegionType.HUMAN_EMPIRE);
-        Region eastlangarth = createRegion(world, "Eastlangarth", RegionType.HUMAN_EMPIRE);
-        Region wastelangarth = createRegion(world, "Wastelangarth", RegionType.HUMAN_EMPIRE);
+        // Fase 1: terreno
+        terrainGenerationService.generateTerrain(world, seed);
 
-        int halfW = width / 2;
-        int halfH = height / 2;
+        // Fase 2: rios (dependem do terreno já ter elevação e montanhas definidas)
+        riverGenerationService.generateRivers(world, riverCount, seed);
 
-        List<Tile> tiles = new ArrayList<>();
+        // Fase 3: assentamentos (dependem do terreno final, incluindo rios)
+        generateSettlements(world, villageCount, capitalCount, seed);
 
-        for (int x = 0; x < width; x++) {
-            for (int y = 0; y < height; y++) {
-
-                Region region = resolveRegion(x, y, halfW, halfH,
-                        norlangarth, sudlangarth, eastlangarth, wastelangarth);
-
-                TerrainType terrain = rollTerrain(region.getType(), region.getName());
-
-                Tile tile = new Tile();
-                tile.setWorld(world);
-                tile.setRegion(region);
-                tile.setX(x);
-                tile.setY(y);
-                tile.setTerrainType(terrain);
-
-                tiles.add(tile);
-            }
-        }
-
-        // Salva em lote para não sobrecarregar o Postgres tile a tile
-        tileRepository.saveAll(tiles);
+        // Fase 4: estradas (dependem de já existir mais de um assentamento)
+        roadGenerationService.generateRoads(world);
 
         return world;
     }
 
-    private Region createRegion(World world, String name, RegionType type) {
-        Region region = new Region();
-        region.setWorld(world);
-        region.setName(name);
-        region.setType(type);
-        return regionRepository.save(region);
-    }
+    private void generateSettlements(
+            World world,
+            int villageCount,
+            int capitalCount,
+            long seed
+    ) {
+        Random random = new Random(seed + 9000);
 
-    /**
-     * Define a qual quadrante (região) a coordenada (x,y) pertence.
-     * NW = Norlangarth | NE = Eastlangarth | SW = Wastelangarth | SE = Sudlangarth
-     */
-    private Region resolveRegion(int x, int y, int halfW, int halfH,
-                                 Region nw, Region se, Region ne, Region sw) {
-        boolean isNorth = y < halfH;
-        boolean isWest = x < halfW;
-
-        if (isNorth && isWest) return nw;   // Norlangarth
-        if (isNorth && !isWest) return ne;  // Eastlangarth
-        if (!isNorth && isWest) return sw;  // Wastelangarth
-        return se;                          // Sudlangarth
-    }
-
-    /**
-     * Sorteia o terreno com pesos diferentes dependendo da região,
-     * simulando as características descritas no anime.
-     */
-    private TerrainType rollTerrain(RegionType type, String regionName) {
-        int roll = RANDOM.nextInt(100);
-
-        if ("Wastelangarth".equals(regionName)) {
-            if (roll < 40) return TerrainType.MOUNTAIN;
-            if (roll < 65) return TerrainType.DESERT;
-            if (roll < 90) return TerrainType.PLAIN;
-            return TerrainType.TOWN;
+        for (int i = 0; i < capitalCount; i++) {
+            tryPlaceSettlement(world, SettlementType.CAPITAL, "Reino " + (i + 1), random);
         }
 
-        if ("Eastlangarth".equals(regionName)) {
-            if (roll < 45) return TerrainType.FOREST;
-            if (roll < 70) return TerrainType.PLAIN;
-            if (roll < 90) return TerrainType.RIVER;
-            return TerrainType.TOWN;
+        for (int i = 0; i < villageCount; i++) {
+            tryPlaceSettlement(world, SettlementType.VILLAGE, "Vila " + (i + 1), random);
+        }
+    }
+
+    private void tryPlaceSettlement(
+            World world,
+            SettlementType type,
+            String name,
+            Random random
+    ) {
+        int width = type.getMinimumWidth();
+        int height = type.getMinimumHeight();
+
+        int maxAttempts = 100;
+
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
+            int startX = random.nextInt(Math.max(1, world.getWidth() - width));
+            int startY = random.nextInt(Math.max(1, world.getHeight() - height));
+
+            try {
+                settlementService.createSettlement(
+                        world, name, type, startX, startY, width, height
+                );
+                return; // Sucesso
+            } catch (IllegalArgumentException ignored) {
+                // Posição inválida (sobreposição, terreno inadequado, etc.)
+                // Tenta outra posição aleatória.
+            }
         }
 
-        // Norlangarth e Sudlangarth: mais equilibradas (planícies e rios)
-        if (roll < 50) return TerrainType.PLAIN;
-        if (roll < 70) return TerrainType.FOREST;
-        if (roll < 90) return TerrainType.RIVER;
-        return TerrainType.TOWN;
+        // Não conseguiu posicionar após várias tentativas — não é fatal,
+        // apenas esse assentamento específico não foi criado.
     }
 }

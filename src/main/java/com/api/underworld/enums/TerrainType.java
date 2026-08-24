@@ -14,4 +14,6 @@ public enum TerrainType {
     VOLCANO,
     VILLAGE,
     SNOW,
+    FARM,
+    ROAD,
 }

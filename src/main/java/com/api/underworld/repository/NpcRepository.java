@@ -27,4 +27,16 @@ public interface NpcRepository extends JpaRepository<Npc, UUID> {
             @Param("npcAId") UUID npcAId,
             @Param("npcBId") UUID npcBId
     );
+
+    @Query("""
+    SELECT n
+    FROM Npc n
+    JOIN Relationship r
+      ON (
+            r.npcA.id = n.id
+         OR r.npcB.id = n.id
+      )
+    WHERE r.relationshipType = 'SPOUSE'
+""")
+    List<Npc> findMarriedNpcs();
 }

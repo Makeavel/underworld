@@ -1,6 +1,7 @@
 package com.api.underworld.controller;
 
 
+import com.api.underworld.dto.GenerateWorldRequest;
 import com.api.underworld.repository.TileRepository;
 import com.api.underworld.repository.WorldRepository;
 import com.api.underworld.service.WorldGenerationService;
@@ -22,7 +23,7 @@ public class WorldController {
     private final WorldRepository worldRepository;
     private final TileRepository tileRepository;
 
-    @PostMapping
+   /* @PostMapping
     public ResponseEntity<World> createWorld(
             @RequestParam String name,
             @RequestParam(defaultValue = "50") int width,
@@ -31,6 +32,31 @@ public class WorldController {
         World world = worldGenerationService.generateWorld(name, width, height);
         return ResponseEntity.ok(world);
     }
+*/
+    @PostMapping("/")
+    public ResponseEntity<World> generateWorld(
+            @RequestBody GenerateWorldRequest request
+    ) {
+        World world = worldGenerationService.generateWorld(
+                request.name(),
+                request.width(),
+                request.height(),
+                request.seed(),
+                request.riverCount(),
+                request.villageCount(),
+                request.capitalCount()
+        );
+
+        return ResponseEntity.ok(world);
+    }
+
+   /*  Criar cidade manualmente
+   @PostMapping("/{worldId}/settlements")
+    public ResponseEntity<Settlement> createSettlement(
+            @PathVariable UUID worldId,
+            @RequestBody CreateSettlementRequest request) {
+        // chama settlementService.createSettlement(...)
+    }*/
 
     @GetMapping("/{worldId}")
     public ResponseEntity<World> getWorld(@PathVariable UUID worldId) {

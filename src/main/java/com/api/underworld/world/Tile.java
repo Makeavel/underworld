@@ -21,7 +21,7 @@ import java.util.UUID;
 public class Tile {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(name = "pos_x", nullable = false)
@@ -31,15 +31,22 @@ public class Tile {
     private int y;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "terrain_type", nullable = false)
+    @Column(name = "terrain_type", nullable = false, length = 30)
     private TerrainType terrainType;
+
+    /**
+     * Altitude usada durante a geração (0.0 a 1.0).
+     * Mantida para depuração e para futuras regras de clima/bioma.
+     */
+    @Column(nullable = false)
+    private double elevation;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "world_id", nullable = false)
     private World world;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "region_id", nullable = false)
+    @JoinColumn(name = "region_id", nullable = true)
     private Region region;
 
     // O NPC que está atualmente neste tile (nullable). Referência simples por ID

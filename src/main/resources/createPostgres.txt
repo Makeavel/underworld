@@ -193,3 +193,24 @@ ALTER TABLE npc
 
 ====================================================================
 
+SELECT conname, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = 'world_event'::regclass
+  AND contype = 'c';
+
+  ALTER TABLE world_event
+    DROP CONSTRAINT world_event_event_type_check;
+
+	ALTER TABLE world_event
+    ADD CONSTRAINT world_event_event_type_check
+    CHECK (event_type IN (
+        'INTERACTION',
+        'MOVEMENT',
+        'MARRIAGE',
+        'CONCEPTION',
+        'BIRTH',
+        'AGING'
+    ));
+
+=====================================================================
+
